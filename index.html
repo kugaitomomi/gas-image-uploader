@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body { font-family: sans-serif; padding: 20px; line-height: 1.6; }
+      .item { margin-bottom: 15px; }
+      label { display: block; font-weight: bold; }
+      input, select { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; }
+      button { background: #4285f4; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 4px; }
+      button:disabled { background: #ccc; }
+      #status { margin-top: 20px; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <h1>パス画像アップローダー</h1>
+    <p>パス画像の表面・裏面のファイル名は下記を参考にしてください</p>
+    <dl>
+      <dt>表面</dt>
+      <dd>ベンダー会社名_個人名_パス発行組織名_Front</dd>
+    </dl>
+    <dl>
+      <dt>裏面</dt>
+      <dd>ベンダー会社名_個人名_パス発行組織名_Back</dd>
+    </dl>
+    <p>例：Enzo_Taira_Kadena_Front / Enzo_Taira_Kadena_Back</p>
+    
+    <div class="item">
+      <label>保存先フォルダを選択:</label>
+      <select id="folderSelect"><option>読み込み中...</option></select>
+    </div>
+
+    <div class="item">
+      <label>画像を選択:</label>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <div class="item">
+      <label>新しいファイル名 (拡張子不要):</label>
+      <input type="text" id="newName" placeholder="例: 商品写真_01">
+    </div>
+
+    <button id="uploadBtn" onclick="startUpload()">アップロード開始</button>
+    <div id="status"></div>
+
+    <script>
+      //起動時にフォルダリストを取得
+      window.onload = () => {
+        google.script.run.withSuccessHandler(folders => {
+          const select = document.getElementById('folderSelect');
+          select.innerHTML = '';
+          folders.forEach(f => {
+            const op = document.createElement('option');
+            op.value = f.id;
+            op.textContent = f.name;
+            select.appendChild(op);
+          });
+        }).getFolderList();
+      };
+
+      function startUpload(){
+        const fileInput = document.getElementById('fileInput');
+        const newName = document.getElementById('newName').value;
+        const folderId = document.getElementById('folderSelect').value;
+        const status = document.getElementById('status');
+        const btn = document.getElementById('uploadBtn');
+
+        if(!fileInput.files.length || !newName) {
+          alert("ファイルと新しい名前を入力してください");
+          return;
+        }
+
+        const file = fileInput.files[0];
+        const extension = file.name.split('.').pop(); //元の拡張子を取得
+        const fullNewName = newName + "." + extension;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          google.script.run.withSuccessHandler(res => {
+            if(typeof res === 'string'){
+              status.innerText = res;
+            } else if (res.error) {
+              status.innerText = "エラー： " + res.error;
+            } else {
+              status.innerHTML = `
+              <div style="color: #008000;">${res.message}</div>
+              保存先フォルダ： ${res.folderName}<br>
+              <a href="${res.url}" target="_blank" style="color: #4285f4; text-decoration: underline;">アップロード先のフォルダを確認する</a>
+              `
+            }
+            btn.disabled = false;
+            fileInput.value = "";
+            document.getElementById('newName').value = "";
+          })
+          .uploadFile(e.target.result, fullNewName, folderId);
+        };
+        reader.readAsDataURL(file);
+      }
+
+    </script>
+  </body>
+</html>
